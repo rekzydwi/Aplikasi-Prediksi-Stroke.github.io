@@ -232,5 +232,4 @@ if st.button("🔍 Mulai Prediksi", type="primary", use_container_width=True):
         """.format(probabilitas_stroke))
 
 st.markdown("---")
-st.info("⚠️ **Disclaimer:** Hasil prediksi ini hanya sebagai alat bantu deteksi dini dan bukan pengganti diagnosis medis profesional. Selalu konsultasikan dengan dokter untuk penanganan lebih lanjut.")
 st.caption("Sistem Prediksi Risiko Stroke | Dibuat dengan Streamlit & Machine Learning")
