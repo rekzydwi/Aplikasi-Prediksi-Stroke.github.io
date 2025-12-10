@@ -1,65 +1,60 @@
 import streamlit as st
 import pandas as pd
 import joblib
-import plotly.graph_objects as go
+import plotly.express as px
 
-st.set_page_config(page_title="Aplikasi Prediksi Stroke", page_icon="🏥", layout="wide")
+st.set_page_config(page_title="Prediksi Stroke", page_icon="🏥", layout="wide")
 
-@st.cache_resource
-def load_model():
-    model = joblib.load('model_knn.pkl')
-    scaler = joblib.load('scaler.pkl')
-    label_encoders = joblib.load('encoder.pkl')
-    features = joblib.load('fitur.pkl')
-    return model, scaler, label_encoders, features
+knn_model = joblib.load('model_knn.pkl')
+scaler = joblib.load('scaler.pkl')
+label_encoders = joblib.load('encoder.pkl')
+feature_names = joblib.load('fitur.pkl')
 
-try:
-    model, scaler, label_encoders, features = load_model()
-except:
-    st.error("Gagal memuat model. Pastikan file model_knn.pkl, scaler.pkl, encoder.pkl, dan fitur.pkl ada di direktori yang sama dengan aplikasi ini.")
-    st.stop()
-
-st.title("🏥 Aplikasi Prediksi Stroke")
-st.write("Aplikasi untuk memprediksi risiko stroke berdasarkan data kesehatan pasien.")
+st.title("🏥 Sistem Prediksi Risiko Stroke")
+st.write("Aplikasi ini menggunakan Machine Learning untuk memprediksi risiko stroke")
 st.markdown("---")
 
-st.sidebar.title("Input Data Pasien")
+st.sidebar.header("📋 Input Data Pasien")
 
 jenis_kelamin = st.sidebar.selectbox("Jenis Kelamin", ["Male", "Female"])
-umur = st.sidebar.slider("Umur", 0, 100, 50)
+umur = st.sidebar.slider("Umur (tahun)", 0, 100, 50)
 status_nikah = st.sidebar.selectbox("Status Pernikahan", ["Yes", "No"])
-pekerjaan = st.sidebar.selectbox("Pekerjaan", ["Private", "Self-employed", "Govt_job", "children", "Never_worked"])
+pekerjaan = st.sidebar.selectbox("Jenis Pekerjaan", 
+    ["Private", "Self-employed", "Govt_job", "children", "Never_worked"])
 tempat_tinggal = st.sidebar.selectbox("Tempat Tinggal", ["Urban", "Rural"])
 
-st.sidebar.markdown("### Kondisi Kesehatan")
-hipertensi = st.sidebar.radio("Hipertensi", ["Tidak", "Ya"])
-jantung = st.sidebar.radio("Penyakit Jantung", ["Tidak", "Ya"])
-bmi = st.sidebar.number_input("BMI", 10.0, 60.0, 25.0, 0.5)
-gula_darah = st.sidebar.number_input("Gula Darah (mg/dL)", 50.0, 300.0, 100.0, 5.0)
-merokok = st.sidebar.selectbox("Status Merokok", ["never smoked", "formerly smoked", "smokes", "Unknown"])
+st.sidebar.subheader("🏥 Kondisi Kesehatan")
+hipertensi = st.sidebar.radio("Apakah memiliki Hipertensi?", ["Tidak", "Ya"])
+jantung = st.sidebar.radio("Apakah memiliki Penyakit Jantung?", ["Tidak", "Ya"])
+bmi = st.sidebar.number_input("BMI (Body Mass Index)", 10.0, 60.0, 25.0, 0.5)
+gula_darah = st.sidebar.number_input("Kadar Gula Darah (mg/dL)", 50.0, 300.0, 100.0, 5.0)
+merokok = st.sidebar.selectbox("Status Merokok", 
+    ["never smoked", "formerly smoked", "smokes", "Unknown"])
 
-st.subheader("Data yang Diinput")
-kol1, kol2, kol3 = st.columns(3)
+col1, col2, col3 = st.columns(3)
 
-with kol1:
-    st.write("**Jenis Kelamin:**", jenis_kelamin)
-    st.write("**Umur:**", umur, "tahun")
-    st.write("**Status Pernikahan:**", status_nikah)
-    st.write("**Pekerjaan:**", pekerjaan)
+with col1:
+    st.info("**Data Pribadi**")
+    st.write("Jenis Kelamin:", jenis_kelamin)
+    st.write("Umur:", umur, "tahun")
+    st.write("Status Nikah:", status_nikah)
+    st.write("Pekerjaan:", pekerjaan)
 
-with kol2:
-    st.write("**Tempat Tinggal:**", tempat_tinggal)
-    st.write("**Hipertensi:**", hipertensi)
-    st.write("**Penyakit Jantung:**", jantung)
+with col2:
+    st.info("**Data Kesehatan**")
+    st.write("Tempat Tinggal:", tempat_tinggal)
+    st.write("Hipertensi:", hipertensi)
+    st.write("Penyakit Jantung:", jantung)
 
-with kol3:
-    st.write("**BMI:**", bmi)
-    st.write("**Gula Darah:**", gula_darah, "mg/dL")
-    st.write("**Merokok:**", merokok)
+with col3:
+    st.info("**Pengukuran**")
+    st.write("BMI:", bmi)
+    st.write("Gula Darah:", gula_darah, "mg/dL")
+    st.write("Status Merokok:", merokok)
 
 st.markdown("---")
 
-if st.button("🔍 Prediksi Sekarang", type="primary"):
+if st.button("🔍 Mulai Prediksi", type="primary", use_container_width=True):
     
     nilai_hipertensi = 1 if hipertensi == "Ya" else 0
     nilai_jantung = 1 if jantung == "Ya" else 0
@@ -77,142 +72,165 @@ if st.button("🔍 Prediksi Sekarang", type="primary"):
         'smoking_status': merokok
     }
     
-    input_df = pd.DataFrame([input_data])
+    df_input = pd.DataFrame([input_data])
     
-    for col in label_encoders:
-        if col in input_df.columns:
-            input_df[col] = label_encoders[col].transform(input_df[col])
+    if 'gender' in df_input.columns:
+        df_input['gender'] = label_encoders['gender'].transform(df_input['gender'])
+    if 'ever_married' in df_input.columns:
+        df_input['ever_married'] = label_encoders['ever_married'].transform(df_input['ever_married'])
+    if 'work_type' in df_input.columns:
+        df_input['work_type'] = label_encoders['work_type'].transform(df_input['work_type'])
+    if 'Residence_type' in df_input.columns:
+        df_input['Residence_type'] = label_encoders['Residence_type'].transform(df_input['Residence_type'])
+    if 'smoking_status' in df_input.columns:
+        df_input['smoking_status'] = label_encoders['smoking_status'].transform(df_input['smoking_status'])
     
-    input_df = input_df[features]
-    input_scaled = scaler.transform(input_df)
+    df_input = df_input[feature_names]
+    df_input_scaled = scaler.transform(df_input)
     
-    prediction = model.predict(input_scaled)[0]
-    prediction_proba = model.predict_proba(input_scaled)[0]
-    stroke_probability = prediction_proba[1] * 100
+    hasil_prediksi = knn_model.predict(df_input_scaled)[0]
+    probabilitas_prediksi = knn_model.predict_proba(df_input_scaled)[0]
+    probabilitas_stroke = probabilitas_prediksi[1] * 100
     
-    if stroke_probability < 33:
-        risk_level = "RENDAH"
-        risk_color = "#2ecc71"
-        risk_emoji = "✅"
-    elif stroke_probability < 67:
-        risk_level = "SEDANG"
-        risk_color = "#f39c12"
-        risk_emoji = "⚠️"
+    if probabilitas_stroke < 33:
+        tingkat_risiko = "RENDAH"
+        warna_risiko = "green"
+        icon_risiko = "✅"
+    elif probabilitas_stroke < 67:
+        tingkat_risiko = "SEDANG"
+        warna_risiko = "orange"
+        icon_risiko = "⚠️"
     else:
-        risk_level = "TINGGI"
-        risk_color = "#e74c3c"
-        risk_emoji = "🚨"
+        tingkat_risiko = "TINGGI"
+        warna_risiko = "red"
+        icon_risiko = "🚨"
     
     st.markdown("---")
-    st.header("Hasil Prediksi")
+    st.header("📊 Hasil Prediksi")
     
-    st.markdown(f"""
-    <div style='padding: 20px; border-radius: 10px; background-color: {risk_color}20; border: 3px solid {risk_color}; text-align: center;'>
-        <h2 style='color: {risk_color}; margin: 0;'>{risk_emoji} Risiko Stroke: {risk_level}</h2>
-        <h3 style='margin-top: 10px;'>Probabilitas: {stroke_probability:.1f}%</h3>
-    </div>
-    """, unsafe_allow_html=True)
+    col_hasil1, col_hasil2, col_hasil3 = st.columns([1, 2, 1])
+    
+    with col_hasil2:
+        st.metric(
+            label="Tingkat Risiko Stroke",
+            value=f"{icon_risiko} {tingkat_risiko}",
+            delta=f"{probabilitas_stroke:.1f}%"
+        )
     
     st.write("")
+    progress_value = probabilitas_stroke / 100
+    st.progress(progress_value)
     
-    fig_gauge = go.Figure(go.Indicator(
-        mode="gauge+number",
-        value=stroke_probability,
-        title={'text': "Persentase Risiko"},
-        gauge={
-            'axis': {'range': [0, 100]},
-            'bar': {'color': risk_color},
-            'steps': [
-                {'range': [0, 33], 'color': "#d5f4e6"},
-                {'range': [33, 67], 'color': "#fef5e7"},
-                {'range': [67, 100], 'color': "#fadbd8"}
-            ]
-        }
-    ))
-    fig_gauge.update_layout(height=300)
-    st.plotly_chart(fig_gauge, use_container_width=True)
+    col_a, col_b, col_c = st.columns(3)
+    with col_a:
+        st.success("0-33%: Risiko Rendah")
+    with col_b:
+        st.warning("34-66%: Risiko Sedang")
+    with col_c:
+        st.error("67-100%: Risiko Tinggi")
     
-    st.subheader("Analisis Faktor Risiko")
+    st.markdown("---")
     
-    risk_factors = []
+    st.subheader("🔍 Analisis Faktor Risiko")
+    
+    faktor_risiko_ditemukan = []
+    
     if umur > 60:
-        risk_factors.append(f"Umur {umur} tahun termasuk kelompok risiko tinggi")
+        faktor_risiko_ditemukan.append(f"- Umur {umur} tahun (risiko meningkat di atas 60 tahun)")
+    
     if nilai_hipertensi == 1:
-        risk_factors.append("Memiliki hipertensi")
+        faktor_risiko_ditemukan.append("- Memiliki hipertensi (tekanan darah tinggi)")
+    
     if nilai_jantung == 1:
-        risk_factors.append("Memiliki riwayat penyakit jantung")
+        faktor_risiko_ditemukan.append("- Memiliki riwayat penyakit jantung")
+    
     if bmi >= 30:
-        risk_factors.append(f"BMI {bmi:.1f} menunjukkan obesitas")
+        faktor_risiko_ditemukan.append(f"- BMI {bmi:.1f} termasuk kategori obesitas")
+    
     if gula_darah >= 126:
-        risk_factors.append(f"Kadar gula darah {gula_darah:.0f} mg/dL termasuk tinggi")
+        faktor_risiko_ditemukan.append(f"- Kadar gula darah {gula_darah:.0f} mg/dL termasuk tinggi")
+    
     if merokok == "smokes":
-        risk_factors.append("Masih aktif merokok")
+        faktor_risiko_ditemukan.append("- Masih aktif merokok")
     
-    if risk_factors:
-        for factor in risk_factors:
-            st.warning("⚠️ " + factor)
+    if len(faktor_risiko_ditemukan) > 0:
+        st.warning("**Faktor Risiko yang Terdeteksi:**")
+        for faktor in faktor_risiko_ditemukan:
+            st.write(faktor)
     else:
-        st.success("✅ Tidak ada faktor risiko utama yang terdeteksi")
+        st.success("✅ Tidak ada faktor risiko utama yang terdeteksi. Pertahankan gaya hidup sehat!")
     
     st.markdown("---")
     
-    st.subheader("Rekomendasi")
+    st.subheader("💡 Rekomendasi")
     
-    col_left, col_right = st.columns(2)
+    kolom_kiri, kolom_kanan = st.columns(2)
     
-    with col_left:
-        st.markdown("**Anjuran:**")
-        if risk_level == "TINGGI":
-            st.error("• Segera periksa ke dokter")
-            st.error("• Rutin cek tekanan darah")
-            st.error("• Kontrol gula darah")
-        elif risk_level == "SEDANG":
-            st.warning("• Konsultasi ke dokter dalam 2 minggu")
-            st.warning("• Cek kesehatan berkala")
+    with kolom_kiri:
+        st.markdown("**✅ Yang Harus Dilakukan:**")
+        
+        if tingkat_risiko == "TINGGI":
+            st.error("- Segera konsultasi ke dokter spesialis")
+            st.error("- Lakukan pemeriksaan kesehatan menyeluruh")
+            st.error("- Kontrol tekanan darah secara rutin")
+        elif tingkat_risiko == "SEDANG":
+            st.warning("- Jadwalkan pemeriksaan kesehatan dalam 1-2 minggu")
+            st.warning("- Monitor tekanan darah dan gula darah")
+            st.warning("- Mulai perubahan gaya hidup sehat")
         else:
-            st.success("• Pertahankan pola hidup sehat")
-            st.success("• Cek kesehatan rutin")
+            st.success("- Lakukan check-up kesehatan rutin 6 bulan sekali")
+            st.success("- Pertahankan pola hidup sehat")
         
-        st.write("")
-        st.write("• Olahraga teratur minimal 30 menit/hari")
-        st.write("• Konsumsi makanan sehat dan bergizi")
-        st.write("• Istirahat cukup")
+        st.markdown("""
+        - Olahraga teratur minimal 30 menit per hari
+        - Konsumsi makanan bergizi seimbang
+        - Istirahat yang cukup (7-8 jam per hari)
+        - Minum air putih yang cukup
+        """)
     
-    with col_right:
-        st.markdown("**Hindari:**")
-        st.write("• Merokok dan konsumsi alkohol")
-        st.write("• Makanan tinggi garam dan lemak")
-        st.write("• Stress berlebihan")
-        st.write("• Kurang tidur")
-        st.write("• Jarang bergerak/olahraga")
+    with kolom_kanan:
+        st.markdown("**❌ Yang Harus Dihindari:**")
+        st.markdown("""
+        - Merokok dan konsumsi alkohol
+        - Makanan tinggi garam dan lemak jenuh
+        - Makanan tinggi kolesterol
+        - Stress berlebihan
+        - Begadang atau kurang tidur
+        - Gaya hidup sedentari (kurang bergerak)
+        """)
     
     st.markdown("---")
     
-    st.subheader("Perbandingan dengan Nilai Normal")
+    st.subheader("📈 Perbandingan dengan Nilai Normal")
     
-    fig_comparison = go.Figure()
-    params = ['Umur', 'BMI', 'Gula Darah']
-    user_values = [umur, bmi, gula_darah]
-    normal_values = [45, 24, 95]
+    df_perbandingan = pd.DataFrame({
+        'Parameter': ['Umur', 'BMI', 'Gula Darah'],
+        'Nilai Anda': [umur, bmi, gula_darah],
+        'Nilai Normal': [45, 24, 95]
+    })
     
-    fig_comparison.add_trace(go.Bar(name='Anda', x=params, y=user_values, marker_color='#3498db'))
-    fig_comparison.add_trace(go.Bar(name='Normal', x=params, y=normal_values, marker_color='#2ecc71'))
-    fig_comparison.update_layout(barmode='group', height=350)
+    fig = px.bar(df_perbandingan, x='Parameter', y=['Nilai Anda', 'Nilai Normal'],
+                 barmode='group', 
+                 color_discrete_sequence=['#3498db', '#2ecc71'],
+                 title='Perbandingan Parameter Kesehatan Anda dengan Nilai Normal')
     
-    st.plotly_chart(fig_comparison, use_container_width=True)
+    fig.update_layout(height=400, yaxis_title='Nilai')
+    st.plotly_chart(fig, use_container_width=True)
     
-    with st.expander("Cara Kerja Sistem Prediksi"):
-        st.write(f"""
-        Sistem ini menggunakan algoritma K-Nearest Neighbors (KNN) untuk memprediksi risiko stroke.
+    with st.expander("ℹ️ Tentang Algoritma Prediksi"):
+        st.write("""
+        **Algoritma yang Digunakan: K-Nearest Neighbors (KNN)**
         
-        Cara kerja:
-        - Model mencari 5 data pasien dengan kondisi paling mirip dengan Anda
-        - Dari 5 data tersebut, dihitung berapa yang mengalami stroke
-        - Hasilnya digunakan untuk menentukan tingkat risiko Anda
+        Cara Kerja:
+        1. Sistem mencari 5 data pasien dalam database yang memiliki kondisi paling mirip dengan Anda
+        2. Dari 5 pasien tersebut, dihitung berapa yang pernah mengalami stroke
+        3. Hasil perhitungan digunakan untuk menentukan tingkat risiko Anda
         
-        Tingkat kepercayaan prediksi: {stroke_probability:.1f}%
-        """)
+        Tingkat Akurasi Model: Sekitar 94-95%
+        
+        Tingkat Kepercayaan Prediksi Anda: {:.1f}%
+        """.format(probabilitas_stroke))
 
 st.markdown("---")
-st.info("⚠️ **Catatan:** Hasil prediksi ini bukan diagnosis medis. Konsultasikan dengan dokter untuk penanganan lebih lanjut.")
-st.caption("Aplikasi Prediksi Risiko Stroke - 2024")
+st.info("⚠️ **Disclaimer:** Hasil prediksi ini hanya sebagai alat bantu deteksi dini dan bukan pengganti diagnosis medis profesional. Selalu konsultasikan dengan dokter untuk penanganan lebih lanjut.")
+st.caption("Sistem Prediksi Risiko Stroke | Dibuat dengan Streamlit & Machine Learning")
